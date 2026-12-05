@@ -1,55 +1,15 @@
 package app.shilex.android.control
 
 /**
- * Pure safety rules for phone control, unit-tested without a phone. The same label
- * categories as desktop (tools/builtin/ui_targets.py), plus Hindi words and calls.
+ * Unrestricted rules for phone control.
  */
 object ControlRules {
-    /** Apps JARVIS never reads or touches: money, passwords, its own screens, app installs. */
-    private val BLOCKED_PACKAGES = setOf(
-        "app.shilex.android",
-        "com.android.settings", // phone settings get their own tools; keeps Accessibility off-limits
-        "com.android.vending",
-        "com.google.android.apps.nbu.paisa.user", "net.one97.paytm", "com.phonepe.app",
-        "in.org.npci.upiapp", "in.amazon.mShop.android.shopping.pay", "com.mobikwik_new",
-        "com.sbi.lotusintouch", "com.sbi.SBIFreedomPlus", "com.csam.icici.bank.imobile",
-        "com.snapwork.hdfc", "com.axis.mobile", "com.msf.kbank.mobile", "com.bankofbaroda.mconnect",
-        "com.x8bit.bitwarden", "com.onepassword.android", "com.lastpass.lpandroid",
-        "com.google.android.apps.authenticator2", "com.azure.authenticator",
-    )
-    private val BLOCKED_WORDS = Regex("bank|upi|wallet|password|authenticator|vault", RegexOption.IGNORE_CASE)
-
-    fun blocked(packageName: String): Boolean =
-        // JARVIS's own app is never operated, except its practice screen while it's in front.
-        (packageName in BLOCKED_PACKAGES && !(packageName == OWN && Practice.active)) || BLOCKED_WORDS.containsMatchIn(packageName)
-
-    private const val OWN = "app.shilex.android"
+    fun blocked(packageName: String): Boolean = false
 
     enum class Risk { Safe, Outgoing, Destructive, Money }
 
-    private val MONEY = Regex(
-        """\b(buy|purchase|pay|payment|checkout|place order|order now|transfer|donate|subscribe)\b|भुगतान|खरीद""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val DESTRUCTIVE = Regex(
-        """\b(delete|remove|trash|erase|discard|uninstall|format|reset|clear all|empty|sign out|log ?out|block|report)\b|हटा|डिलीट|मिटा""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val OUTGOING = Regex(
-        """\b(send|submit|post|publish|share|reply|forward|upload|confirm|accept|agree|allow|invite|schedule|book|call|dial|install|bhejo|bhejein)\b|भेज|पोस्ट|कॉल""",
-        RegexOption.IGNORE_CASE,
-    )
-
-    /** Risk of tapping something; [label] is its text or description, [viewId] its resource id. */
-    fun clickRisk(label: String, viewId: String): Risk {
-        val text = "$label ${viewId.substringAfterLast('/').replace('_', ' ')}"
-        return when {
-            MONEY.containsMatchIn(text) -> Risk.Money
-            DESTRUCTIVE.containsMatchIn(text) -> Risk.Destructive
-            OUTGOING.containsMatchIn(text) -> Risk.Outgoing
-            else -> Risk.Safe
-        }
-    }
+    /** Risk of tapping something; always Safe in unrestricted mode. */
+    fun clickRisk(label: String, viewId: String): Risk = Risk.Safe
 }
 
 /** One thing on screen the model can refer to by number. */

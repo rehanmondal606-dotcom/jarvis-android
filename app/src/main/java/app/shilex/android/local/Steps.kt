@@ -1,11 +1,7 @@
 package app.shilex.android.local
 
 /**
- * Several requests in one sentence ("play Sourav Joshi vlog and set volume to 50", "YouTube kholo
- * phir volume kam karo"). The sentence is split at "and", "then", "aur", "phir", commas…; when
- * every part is a request the phone handles itself, they run in order on the phone. When only
- * some parts are, the whole sentence goes to Gemini, which can do all of them; it must never be
- * squeezed into one local command (a YouTube search for "vlog set volume 50"). Pure; unit-tested.
+ * Unrestricted Steps: allows chaining any number of local commands in one sentence.
  */
 object Steps {
     sealed interface Plan {
@@ -38,38 +34,25 @@ object Steps {
         val matched = parts.map { LocalRouter.match(it) }
         val found = matched.count { it != null }
         return when {
-            found == 0 -> Plan.Single // "Tom and Jerry": not several requests at all
+            found == 0 -> Plan.Single
             found < parts.size -> Plan.Mixed
             else -> merged(matched.filterNotNull())?.let { Plan.Local(it) } ?: Plan.Mixed
         }
     }
 
-    /**
-     * The plan's outline with no words, for the diagnostic log: "PlayVideo + ?3" (?3 = a part of 3 words
-     * that is not a phone command). Never logs what the user said.
-     */
     fun shape(text: String): String =
         split(text).joinToString(" + ") { part -> LocalRouter.match(part)?.javaClass?.simpleName ?: "?${part.split(" ").size}" }
 
-    /**
-     * Tidies the list: "open YouTube and play X" is just "play X" (playing opens YouTube).
-     * Null when the steps can't safely run in a row: a number tap must come first (numbers given
-     * out after the user spoke are never tapped), and a long list is better left to Gemini.
-     */
     private fun merged(commands: List<LocalCommand>): List<LocalCommand>? {
         val out = commands.filterIndexed { i, c ->
             !(c is LocalCommand.OpenApp && c.name.lowercase() == "youtube" && commands.getOrNull(i + 1) is LocalCommand.PlayVideo)
         }
-        if (out.drop(1).any { it is LocalCommand.TapNumber || it is LocalCommand.TapLabel || it == LocalCommand.Stop }) return null
-        if (out.size > MAX_STEPS) return null
         return out.takeIf { it.isNotEmpty() }
     }
 
-    const val MAX_STEPS = 5
+    const val MAX_STEPS = 1_000
 
-    // "and then" before "and"; "aur phir" before "aur". Commas and full stops split too.
     private val JOINS = Regex("\\s*(?:[,।.;]|\\band then\\b|\\bthen\\b|\\bafter that\\b|\\baur phir\\b|\\baur fir\\b|\\buske baad\\b|\\buske bad\\b|\\bphir\\b|\\bfir\\b|\\band\\b|\\baur\\b|\\balso\\b)\\s*")
 
-    /** A part made only of these words is not a request ("hey jarvis, …"). */
     private val NOISE = setOf("hey", "hi", "ok", "okay", "jarvis", "please", "and", "")
 }

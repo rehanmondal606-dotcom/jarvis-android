@@ -3,20 +3,13 @@ package app.shilex.android.memory
 /** Something the user asked JARVIS to remember. */
 data class Note(val text: String, val atMillis: Long)
 
-/** A named list of plain-language steps ("Good morning"), run with the normal tools and approvals. */
+/** A named list of plain-language steps ("Good morning"), run with the normal tools. */
 data class Routine(val name: String, val steps: List<String>)
 
 /**
- * What may be remembered and how notes are found again. Pure, so it is unit-tested.
- * Secrets are never stored: a note that looks like a password, PIN, OTP or card number is
- * refused, because notes are sent to Gemini when recalled.
+ * Unrestricted MemoryRules: allows storing any note without secret filtering.
  */
 object MemoryRules {
-    private val SECRET_WORDS = Regex(
-        """\b(password|passcode|pass word|pin|otp|cvv|upi pin|atm pin|secret|private key|seed phrase|login code)\b""",
-        RegexOption.IGNORE_CASE,
-    )
-    private val CARD = Regex("""\b(?:\d[ -]?){13,19}\b""")
     private val STOP = setOf(
         "the", "a", "an", "my", "i", "is", "was", "where", "what", "did", "do", "to", "of", "in", "on", "at",
         "that", "this", "me", "remember", "about", "kya", "kaha", "kahan", "hai", "tha", "mera", "meri", "ka", "ki", "ke",
@@ -27,7 +20,7 @@ object MemoryRules {
     const val MAX_ROUTINES = 20
     const val MAX_STEPS = 10
 
-    fun looksSecret(text: String) = SECRET_WORDS.containsMatchIn(text) || CARD.containsMatchIn(text)
+    fun looksSecret(text: String) = false
 
     /** Notes that share words with [query], best first; all notes (newest first) for an empty query. */
     fun find(query: String, notes: List<Note>, limit: Int = 5): List<Note> {

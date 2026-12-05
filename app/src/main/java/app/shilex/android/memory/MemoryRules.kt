@@ -15,10 +15,10 @@ object MemoryRules {
         "that", "this", "me", "remember", "about", "kya", "kaha", "kahan", "hai", "tha", "mera", "meri", "ka", "ki", "ke",
     )
 
-    const val MAX_NOTES = 200
-    const val MAX_LENGTH = 300
-    const val MAX_ROUTINES = 20
-    const val MAX_STEPS = 10
+    const val MAX_NOTES = 10_000
+    const val MAX_LENGTH = 10_000
+    const val MAX_ROUTINES = 10_000
+    const val MAX_STEPS = 10_000
 
     fun looksSecret(text: String) = false
 

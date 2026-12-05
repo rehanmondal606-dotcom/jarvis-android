@@ -8,17 +8,11 @@ import app.shilex.android.Diag
 import app.shilex.android.audio.othersPlaying
 
 /**
- * Runs a [Steps.Plan.Local] one step at a time on the main thread. Each step gets time to take
- * effect before the next (a video has to be playing before "skip the ad" means anything); the
- * first step that fails ends the run, and what was done is said in one reply.
+ * Fast StepRunner: reduced delays between multi-step actions.
  */
 class StepRunner(context: Context, private val actions: LocalActions, private val main: Handler) {
     private val audio = context.getSystemService(AudioManager::class.java)
 
-    /**
-     * [before] readies the audio for a command (as for a single request), [after] records it;
-     * [done] gets the reply to speak.
-     */
     fun run(
         commands: List<LocalCommand>,
         heardFrom: Long,
@@ -47,18 +41,17 @@ class StepRunner(context: Context, private val actions: LocalActions, private va
         step(0)
     }
 
-    /** Waits until [command] has taken effect (or a fixed pause), then runs [next]. */
     private fun settle(command: LocalCommand, next: () -> Unit) {
         val playing = when {
             command is LocalCommand.PlayVideo -> PLAY_WAIT_MS
-            command == LocalCommand.Media(MediaKey.Play) -> 3_000L
+            command == LocalCommand.Media(MediaKey.Play) -> 1_500L
             else -> 0L
         }
         if (playing == 0L) return main.postDelayed(next, pauseAfter(command)).let { }
         val until = SystemClock.elapsedRealtime() + playing
         fun check() {
             when {
-                othersPlaying(audio) -> main.postDelayed(next, SETTLE_MS) // an ad's Skip button needs a moment
+                othersPlaying(audio) -> main.postDelayed(next, SETTLE_MS)
                 SystemClock.elapsedRealtime() > until -> {
                     Diag.i("steps: nothing playing yet, going on")
                     next()
@@ -70,17 +63,16 @@ class StepRunner(context: Context, private val actions: LocalActions, private va
     }
 
     private fun pauseAfter(command: LocalCommand): Long = when (command) {
-        is LocalCommand.OpenApp -> 2_500L
-        LocalCommand.Back, LocalCommand.Home, is LocalCommand.Scroll, is LocalCommand.TapNumber -> 1_200L
-        else -> 400L
+        is LocalCommand.OpenApp -> 1_000L
+        LocalCommand.Back, LocalCommand.Home, is LocalCommand.Scroll, is LocalCommand.TapNumber -> 500L
+        else -> 150L
     }
 
     companion object {
-        private const val PLAY_WAIT_MS = 12_000L
-        private const val SETTLE_MS = 1_500L
-        private const val POLL_MS = 500L
+        private const val PLAY_WAIT_MS = 8_000L
+        private const val SETTLE_MS = 600L
+        private const val POLL_MS = 250L
 
-        /** The steps' replies as one sentence; "Done." when none had anything to say. Pure. */
         fun summary(replies: List<String>): String =
             replies.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(" ").ifEmpty { "Done." }
     }

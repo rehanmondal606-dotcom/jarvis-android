@@ -435,6 +435,34 @@ class ControlService : AccessibilityService() {
         else -> "text"
     }
 
+    fun answerOrEndCall(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) performGlobalAction(GLOBAL_ACTION_KEYCODE_HEADSETHOOK) else false
+    fun takeScreenshotAction(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT) else false
+    fun openQuickSettings(): Boolean = performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+    fun openNotifications(): Boolean = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+    fun toggleSplitScreen(): Boolean = performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+    fun longPress(x: Float, y: Float, durationMs: Long = 800): Boolean = swipe(x, y, x, y, durationMs)
+    fun drag(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long = 400): Boolean = swipe(x1, y1, x2, y2, durationMs)
+    fun pinchZoom(zoomIn: Boolean): Boolean {
+        val m = resources.displayMetrics; val cx = m.widthPixels / 2f; val cy = m.heightPixels / 2f
+        val d1 = if (zoomIn) 80f else 280f; val d2 = if (zoomIn) 280f else 80f
+        val p1 = Path().apply { moveTo(cx - d1, cy); lineTo(cx - d2, cy) }
+        val p2 = Path().apply { moveTo(cx + d1, cy); lineTo(cx + d2, cy) }
+        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(p1, 0, 350)).addStroke(GestureDescription.StrokeDescription(p2, 0, 350)).build()
+        return dispatchGesture(g, null, null)
+    }
+    suspend fun multiSwipe(direction: String, count: Int): Boolean {
+        val m = resources.displayMetrics; val cx = m.widthPixels / 2f; val cy = m.heightPixels / 2f
+        repeat(count) {
+            when (direction.lowercase()) {
+                "up" -> swipe(cx, m.heightPixels * 0.75f, cx, m.heightPixels * 0.25f, 220)
+                "down" -> swipe(cx, m.heightPixels * 0.25f, cx, m.heightPixels * 0.75f, 220)
+                "left" -> swipe(m.widthPixels * 0.80f, cy, m.widthPixels * 0.20f, cy, 220)
+                "right" -> swipe(m.widthPixels * 0.20f, cy, m.widthPixels * 0.80f, cy, 220)
+            }
+            delay(280)
+        }
+        return true
+    }
     companion object {
         private const val CARD_SHARE = 0.12
         @Volatile var instance: ControlService? = null

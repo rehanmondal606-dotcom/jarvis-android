@@ -34,6 +34,21 @@ import app.shilex.android.tools.CalendarTools
 import app.shilex.android.tools.ClockTools
 import app.shilex.android.tools.CommsTools
 import app.shilex.android.tools.DeviceTools
+import app.shilex.android.tools.ClipboardTools
+import app.shilex.android.tools.FileTools
+import app.shilex.android.tools.GestureTools
+import app.shilex.android.tools.ScheduleTools
+import app.shilex.android.tools.HttpTools
+import app.shilex.android.tools.SystemTools
+import app.shilex.android.tools.TriggerTools
+import app.shilex.android.tools.AppManagerTools
+import app.shilex.android.tools.SmsCallLogTools
+import app.shilex.android.tools.AudioRecorderTools
+import app.shilex.android.tools.NetworkTools
+import app.shilex.android.tools.ShareMediaTools
+import app.shilex.android.tools.NotesVaultTools
+import app.shilex.android.tools.DeviceAdminTools
+import app.shilex.android.tools.SelfEvolveTools
 import app.shilex.android.tools.InfoTools
 import app.shilex.android.tools.MailTools
 import app.shilex.android.tools.MediaTools
@@ -74,7 +89,7 @@ class ToolRunner(
     private val tools = (
         CommsTools.all() + ClockTools.all() + ReminderTools.all() + MediaTools.all() + InfoTools.all() +
             ScreenTools.all() + BookingTools.all() +
-            AppTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all()
+            AppTools.all() + DeviceTools.all() + NotifyTools.all() + CalendarTools.all() + MailTools.all() + MemoryTools.all() + FileTools.all() + ClipboardTools.all() + GestureTools.all() + ScheduleTools.all() + HttpTools.all() + SystemTools.all() + TriggerTools.all() + AppManagerTools.all() + SmsCallLogTools.all() + AudioRecorderTools.all() + NetworkTools.all() + ShareMediaTools.all() + NotesVaultTools.all() + DeviceAdminTools.all() + SelfEvolveTools.all()
         ).associateBy { it.name }
 
     private val trust = TurnTrust()

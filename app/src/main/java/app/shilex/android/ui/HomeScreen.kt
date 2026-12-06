@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.shilex.android.Branding
+import app.shilex.android.control.AirCursor
 import app.shilex.android.assistant.Line
 import app.shilex.android.assistant.Phase
 import app.shilex.android.assistant.UiState
@@ -118,6 +119,15 @@ fun HomeScreen(
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) onStart() else onMicDenied()
     }
+    val airOn by AirCursor.active.collectAsStateWithLifecycle()
+    val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) AirCursor.start(context)
+    }
+    val toggleAir = {
+        if (airOn) AirCursor.stop()
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) AirCursor.start(context)
+        else askCam.launch(Manifest.permission.CAMERA)
+    }
     // A tool needs Contacts or notifications: show Android's own Allow dialog.
     val askForTool = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), onPermissionAnswered)
     LaunchedEffect(state.permissionNeeded) {
@@ -135,6 +145,9 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Branding.ASSISTANT_NAME, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Box(Modifier.clickable { toggleAir() }.padding(end = 8.dp)) {
+                Pill(if (airOn) "Air ON" else "Air OFF", if (airOn) Accent else Muted)
+            }
             Pill(now.badge, if (now.live) Accent else Muted)
         }
 

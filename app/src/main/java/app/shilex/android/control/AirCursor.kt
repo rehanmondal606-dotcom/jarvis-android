@@ -14,8 +14,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import android.util.Size
 import android.view.Gravity
 import android.view.View
@@ -33,6 +31,8 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.Executors
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -42,18 +42,15 @@ import kotlin.math.roundToInt
  * - 1 finger (index): move cursor; pinch thumb+index to click
  * - 2 fingers (index+middle): move up/down to scroll
  * - Closed fist: Back
- * Runs at ~10 FPS on 320x240 frames and auto-stops when the screen turns off.
+ * Runs at ~10 FPS (~6 FPS in Battery Saver) on 320x240 frames, auto-sleeps after 45s idle, and stops on screen off.
  */
 object AirCursor {
     @Volatile var running = false
-        _active.value = false
         private set
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active
-    private var lastHandAt = 0L
-    private var powerManager: PowerManager? = null
-    @Volatile private var service: AccessibilityService? = null
 
+    @Volatile private var service: AccessibilityService? = null
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private var lifecycleOwner: ServiceLifecycleOwner? = null
@@ -61,10 +58,12 @@ object AirCursor {
     private var cursorView: View? = null
     private var cursorParams: WindowManager.LayoutParams? = null
     private var screenOffReceiver: BroadcastReceiver? = null
+    private var powerManager: PowerManager? = null
 
     private var cursorX = 500f
     private var cursorY = 1000f
     private var lastFrameAt = 0L
+    private var lastHandAt = 0L
     private var lastActionAt = 0L
     private var lastTwoFingerY: Float? = null
 
@@ -88,9 +87,9 @@ object AirCursor {
         running = true
         _active.value = true
         lastHandAt = SystemClock.uptimeMillis()
-        powerManager = context.applicationContext.getSystemService(PowerManager::class.java)
 
         val app = context.applicationContext
+        powerManager = app.getSystemService(PowerManager::class.java)
         val opts = HandLandmarker.HandLandmarkerOptions.builder()
             .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
             .setRunningMode(RunningMode.LIVE_STREAM)
@@ -101,6 +100,7 @@ object AirCursor {
             .build()
         landmarker = runCatching { HandLandmarker.createFromOptions(app, opts) }.getOrNull() ?: run {
             running = false
+            _active.value = false
             return
         }
 
@@ -132,6 +132,7 @@ object AirCursor {
     fun stop() {
         if (!running) return
         running = false
+        _active.value = false
         val svc = service
         main.post {
             lifecycleOwner?.stop()
@@ -151,7 +152,11 @@ object AirCursor {
 
     private fun processFrame(proxy: ImageProxy) {
         val now = SystemClock.uptimeMillis()
-        if (running && now - lastHandAt > 45_000L) { proxy.close(); stop(); return }
+        if (running && now - lastHandAt > 45_000L) {
+            proxy.close()
+            stop()
+            return
+        }
         val minGap = if (powerManager?.isPowerSaveMode == true) 165L else 100L
         if (!running || now - lastFrameAt < minGap) {
             proxy.close()
@@ -175,7 +180,6 @@ object AirCursor {
         lastHandAt = now
         val dm = svc.resources.displayMetrics
 
-        // Finger extended checks (tip higher than PIP joint in image coords)
         val indexUp = hand[8].y() < hand[6].y()
         val middleUp = hand[12].y() < hand[10].y()
         val ringUp = hand[16].y() < hand[14].y()
@@ -197,12 +201,12 @@ object AirCursor {
             val prev = lastTwoFingerY
             if (prev != null && now - lastActionAt > 450L) {
                 val dy = y - prev
-                if (dy > 0.06f) { // moving down -> scroll down
+                if (dy > 0.06f) {
                     lastActionAt = now
                     dispatchSwipe(svc, dm.widthPixels / 2f, dm.heightPixels * 0.7f, dm.heightPixels * 0.3f)
                     lastTwoFingerY = y
                     return
-                } else if (dy < -0.06f) { // moving up -> scroll up
+                } else if (dy < -0.06f) {
                     lastActionAt = now
                     dispatchSwipe(svc, dm.widthPixels / 2f, dm.heightPixels * 0.3f, dm.heightPixels * 0.7f)
                     lastTwoFingerY = y
@@ -217,7 +221,7 @@ object AirCursor {
 
         // 3. One finger (index) -> Cursor + Pinch to Click
         if (indexUp) {
-            val targetX = (1f - hand[8].x()) * dm.widthPixels // mirror front camera
+            val targetX = (1f - hand[8].x()) * dm.widthPixels
             val targetY = hand[8].y() * dm.heightPixels
             cursorX += (targetX - cursorX) * 0.35f
             cursorY += (targetY - cursorY) * 0.35f

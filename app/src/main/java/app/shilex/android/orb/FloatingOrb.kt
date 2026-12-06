@@ -4,10 +4,13 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.provider.Settings as AndroidSettings
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -23,19 +26,23 @@ import app.shilex.android.Diag
 import app.shilex.android.MainActivity
 import app.shilex.android.assistant.Phase
 import app.shilex.android.assistant.VoiceSession
+import app.shilex.android.control.AirCursor
 import app.shilex.android.data.Settings
 import app.shilex.android.ui.Orb
 import app.shilex.android.ui.ShilexTheme
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * JARVIS's orb floating over every app, so it can be used without opening JARVIS: tap to talk
- * (tap again to stop, or to cut in while it speaks), double-tap to type, drag to move; it
- * settles at the nearest side. Hidden while JARVIS's own screen is open, which has the big orb.
+ * JARVIS's orb floating over every app: tap to talk (or cut in), double-tap to type,
+ * drag to move, or drag to the bottom dustbin to kill/dismiss.
  */
 object FloatingOrb {
     private var host: OverlayHost? = null
     private var params: WindowManager.LayoutParams? = null
+    private var binView: TextView? = null
+    private var binParams: WindowManager.LayoutParams? = null
+    private var overBin = false
 
     /** True while JARVIS's own screen is in front. */
     @Volatile var appVisible = false
@@ -80,7 +87,16 @@ object FloatingOrb {
                         }
                         .pointerInput(Unit) {
                             detectDragGestures(
-                                onDragEnd = { settle(context) },
+                                onDragStart = { showBin(context) },
+                                onDragCancel = {
+                                    hideBin(context)
+                                    settle(context)
+                                },
+                                onDragEnd = {
+                                    val kill = overBin
+                                    hideBin(context)
+                                    if (kill) killOrb(context) else settle(context)
+                                },
                                 onDrag = { change, delta ->
                                     change.consume()
                                     move(context, delta.x.roundToInt(), delta.y.roundToInt())
@@ -102,6 +118,7 @@ object FloatingOrb {
     }
 
     private fun hide(context: Context) {
+        hideBin(context)
         val orb = host ?: return
         runCatching { context.getSystemService(WindowManager::class.java).removeView(orb.view) }
         orb.close()
@@ -109,6 +126,57 @@ object FloatingOrb {
         params = null
         TypeBox.hide(context)
         Diag.i("orb: hidden")
+    }
+
+    private fun killOrb(context: Context) {
+        runCatching { VoiceSession.get(context).stop("orb dustbin") }
+        runCatching { AirCursor.stop() }
+        hide(context)
+        Diag.i("orb: killed via dustbin")
+    }
+
+    private fun showBin(context: Context) {
+        if (binView != null) return
+        val wm = context.getSystemService(WindowManager::class.java)
+        val dm = context.resources.displayMetrics
+        val size = (BIN_DP * dm.density).roundToInt()
+        val view = TextView(context).apply {
+            text = "✕"
+            textSize = 24f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = binBg(active = false)
+        }
+        val p = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (dm.widthPixels - size) / 2
+            y = dm.heightPixels - size - (48 * dm.density).roundToInt()
+        }
+        runCatching { wm.addView(view, p) }.onSuccess {
+            binView = view
+            binParams = p
+            overBin = false
+        }
+    }
+
+    private fun hideBin(context: Context) {
+        val v = binView ?: return
+        runCatching { context.getSystemService(WindowManager::class.java).removeView(v) }
+        binView = null
+        binParams = null
+        overBin = false
+    }
+
+    private fun binBg(active: Boolean) = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(if (active) Color.argb(235, 220, 45, 45) else Color.argb(190, 30, 30, 35))
+        setStroke(4, if (active) Color.WHITE else Color.argb(180, 255, 255, 255))
     }
 
     private fun tap(context: Context) {
@@ -128,6 +196,20 @@ object FloatingOrb {
         p.x = (p.x + dx).coerceIn(0, screen.widthPixels - p.width)
         p.y = (p.y + dy).coerceIn(0, screen.heightPixels - p.height)
         update(context, p)
+
+        val bp = binParams
+        val bv = binView
+        if (bp != null && bv != null) {
+            val orbCx = p.x + p.width / 2.0
+            val orbCy = p.y + p.height / 2.0
+            val binCx = bp.x + bp.width / 2.0
+            val binCy = bp.y + bp.height / 2.0
+            val hit = hypot(orbCx - binCx, orbCy - binCy) < (bp.width * 0.95)
+            if (hit != overBin) {
+                overBin = hit
+                bv.background = binBg(active = hit)
+            }
+        }
     }
 
     /** Slides to the nearest side and remembers the spot. */
@@ -153,4 +235,5 @@ object FloatingOrb {
     }
 
     private const val ORB_DP = 64
+    private const val BIN_DP = 72
 }

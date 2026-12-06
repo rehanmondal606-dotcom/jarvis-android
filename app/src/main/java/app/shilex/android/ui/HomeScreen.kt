@@ -140,12 +140,13 @@ fun HomeScreen(
 
         if (wake == WakeState.Off && !session) MicOffCard()
 
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        val showChat = state.lines.isNotEmpty()
+        Box(if (showChat) Modifier.fillMaxWidth().height(96.dp) else Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Orb(
                 phase = now.orb,
                 level = level,
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(if (showChat) 84.dp else 220.dp)
                     .semantics { contentDescription = "${Branding.ASSISTANT_NAME}: ${now.title}" }
                     .clickable(remember { MutableInteractionSource() }, indication = null) {
                         when (state.phase) {
@@ -171,7 +172,7 @@ fun HomeScreen(
         val recentTask = task?.takeIf { now.live || System.currentTimeMillis() - it.at < TASK_SHOWN_MS }
         recentTask?.let { TaskCard(it, Modifier.padding(bottom = 12.dp)) }
 
-        if (state.phase != Phase.Off && state.lines.isNotEmpty()) {
+        if (showChat) {
             Conversation(state.lines, Modifier.fillMaxWidth().weight(1f))
         } else {
             QuickActions(onQuick, favourites)

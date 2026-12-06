@@ -122,6 +122,16 @@ class VoiceSession private constructor(private val app: Application) : LiveClien
     }
 
     /** Call only after the mic is allowed. [firstText], heard or typed, goes to Gemini as the user's turn. */
+    fun sendImage(jpeg: ByteArray, imagePath: String, caption: String = "") {
+        _state.update { it.copy(lines = transcript.addImage(fromUser = true, imagePath = imagePath, text = caption)) }
+        if (!active) start(caption.ifBlank { "Look at this image" })
+        scope.launch {
+            var tries = 0
+            while (!active && tries++ < 30) delay(150)
+            client.send(LiveProtocol.userImageMessage(jpeg, caption))
+        }
+    }
+
     fun start(firstText: String? = null) {
         // Typed during a session (floating orb): send now, or once connected.
         if (wanted && firstText != null) return tools.userSpoke(firstText).also {

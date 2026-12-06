@@ -78,6 +78,18 @@ object LiveProtocol {
     }
 
     /** Words the user already said, heard by the phone's own recogniser. */
+    fun userImageMessage(jpeg: ByteArray, text: String = ""): String {
+        val parts = JSONArray().put(
+            JSONObject().put(
+                "inlineData",
+                JSONObject().put("mimeType", "image/jpeg").put("data", Base64.getEncoder().encodeToString(jpeg)),
+            ),
+        )
+        if (text.isNotBlank()) parts.put(JSONObject().put("text", text))
+        val turn = JSONObject().put("role", "user").put("parts", parts)
+        return JSONObject().put("clientContent", JSONObject().put("turns", JSONArray().put(turn)).put("turnComplete", true)).toString()
+    }
+
     fun userTextMessage(text: String): String {
         val turn = JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", text)))
         return JSONObject().put("clientContent", JSONObject().put("turns", JSONArray().put(turn)).put("turnComplete", true))

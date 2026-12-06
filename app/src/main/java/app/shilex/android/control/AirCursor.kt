@@ -12,7 +12,10 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import android.util.Size
 import android.view.Gravity
 import android.view.View
@@ -43,7 +46,12 @@ import kotlin.math.roundToInt
  */
 object AirCursor {
     @Volatile var running = false
+        _active.value = false
         private set
+    private val _active = MutableStateFlow(false)
+    val active: StateFlow<Boolean> = _active
+    private var lastHandAt = 0L
+    private var powerManager: PowerManager? = null
     @Volatile private var service: AccessibilityService? = null
 
     private val main = Handler(Looper.getMainLooper())
@@ -78,6 +86,9 @@ object AirCursor {
         val svc = service ?: return
         if (running) return
         running = true
+        _active.value = true
+        lastHandAt = SystemClock.uptimeMillis()
+        powerManager = context.applicationContext.getSystemService(PowerManager::class.java)
 
         val app = context.applicationContext
         val opts = HandLandmarker.HandLandmarkerOptions.builder()
@@ -140,7 +151,9 @@ object AirCursor {
 
     private fun processFrame(proxy: ImageProxy) {
         val now = SystemClock.uptimeMillis()
-        if (!running || now - lastFrameAt < 100L) { // ~10 FPS cap for minimal battery
+        if (running && now - lastHandAt > 45_000L) { proxy.close(); stop(); return }
+        val minGap = if (powerManager?.isPowerSaveMode == true) 165L else 100L
+        if (!running || now - lastFrameAt < minGap) {
             proxy.close()
             return
         }
@@ -159,6 +172,7 @@ object AirCursor {
             return
         }
         val now = SystemClock.uptimeMillis()
+        lastHandAt = now
         val dm = svc.resources.displayMetrics
 
         // Finger extended checks (tip higher than PIP joint in image coords)

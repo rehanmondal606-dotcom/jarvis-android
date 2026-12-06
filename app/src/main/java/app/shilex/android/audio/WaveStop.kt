@@ -32,7 +32,7 @@ class WaveStop(context: Context, private val onWave: () -> Unit) : SensorEventLi
         if (on == watching || proximity == null) return
         watching = on
         wasNear = null
-        if (on) sensors.registerListener(this, proximity, SensorManager.SENSOR_DELAY_UI) else sensors.unregisterListener(this)
+        if (on) sensors.registerListener(this, proximity, SensorManager.SENSOR_DELAY_NORMAL) else sensors.unregisterListener(this)
     }
 
     override fun onSensorChanged(event: SensorEvent) {

@@ -86,7 +86,7 @@ class ControlOverlay(private val service: AccessibilityService) {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                    0,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -215,7 +215,7 @@ class ControlOverlay(private val service: AccessibilityService) {
             // Keeps the screen on while JARVIS works in an app or waits for Allow, so the phone
             // doesn't lock halfway through a task (a 30 s screen timeout ends a ticket booking).
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                0,
             PixelFormat.TRANSLUCENT,
         ).apply {
             this.gravity = gravity

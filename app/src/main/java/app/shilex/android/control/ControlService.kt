@@ -34,6 +34,7 @@ class ControlService : AccessibilityService() {
     @Volatile private var lastNodes: Map<Int, AccessibilityNodeInfo> = emptyMap()
 
     override fun onServiceConnected() {
+        AirCursor.attach(this)
         instance = this
         Diag.i("control: on")
         androidx.core.content.ContextCompat.registerReceiver(
@@ -55,6 +56,7 @@ class ControlService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
+        AirCursor.detach()
         if (instance === this) instance = null
         ControlSession.end("phone control stopped")
         runCatching { unregisterReceiver(screenOff) }
